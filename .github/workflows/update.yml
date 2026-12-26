@@ -47,6 +47,33 @@ jobs:
           set -euo pipefail
           cd output
           rm -f iptv_adult*.m3u
+          cat > README.md <<'MD'
+          # 自动生成的播放列表（outputs 分支）
+
+          由 [`.github/workflows/update.yml`](../.github/workflows/update.yml) 每天 05:30 (KST) 自动重建，
+          每次单提交强制覆盖，不累积历史。
+
+          | 文件 | 说明 |
+          |---|---|
+          | `iptv_working.m3u` | 仅测速通过的源（推荐） |
+          | `iptv.m3u` | 全量（按国家分组） |
+          | `iptv_cn.m3u` | 中文频道（含港澳台）多分辨率 |
+          | `iptv_cn_hd.m3u` | 中文 720p+ |
+          | `iptv_cn_1080p.m3u` | 中文 1080p+ |
+          | `iptv_cn_4k.m3u` | 中文 4K/8K |
+          | `countries/<CC>.m3u` | 按国家/地区拆分（索引 `countries/index.json`） |
+          | `epg.xml` / `epg.xml.gz` | XMLTV 节目单 |
+          | `stats.json` / `report.md` | 统计与报告 |
+
+          raw 地址（把 `<路径>` 换成上表文件）：
+
+          ```
+          https://raw.githubusercontent.com/__REPO__/outputs/<路径>
+          ```
+
+          例：`https://raw.githubusercontent.com/__REPO__/outputs/iptv_working.m3u`
+          MD
+          sed -i "s|__REPO__|${{ github.repository }}|g" README.md
           git init -q -b outputs
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

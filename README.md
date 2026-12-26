@@ -7,6 +7,10 @@
 > (epgshare01, 51zmt, fanmingming, 112114, yang-epg, epg.pw), health-check every stream,
 > probe real resolutions with ffprobe, and publish M3U playlists + a trimmed EPG over HTTP.
 
+> **▶ 直接用播放器打开：** [**`outputs` 分支**](https://github.com/jimohuaxue/iptv-aggregation/tree/outputs) 里是每天自动更新的成品，
+> 推荐 `https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/iptv_working.m3u`
+> （中文台：`.../outputs/iptv_cn.m3u`、`.../outputs/iptv_cn_4k.m3u`；节目单：`.../outputs/epg.xml`）
+
 ## 特性
 
 - **多源聚合**：iptv-org（全球）+ Free-TV + 16 个中文源（央视 / 卫视 / 地方 / 港澳台），跨来源、跨分辨率合并同一频道
