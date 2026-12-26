@@ -1,0 +1,15 @@
+[Unit]
+Description=IPTV aggregator (fetch sources, EPG, health check, playlists)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@PROJECT_DIR@
+ExecStart=@PROJECT_DIR@/.venv/bin/python scripts/build.py
+TimeoutStartSec=7200
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=default.target

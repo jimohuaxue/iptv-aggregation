@@ -1,0 +1,13 @@
+[Unit]
+Description=IPTV playlist + EPG HTTP server (port 8088)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+WorkingDirectory=@PROJECT_DIR@
+ExecStart=@PROJECT_DIR@/.venv/bin/python scripts/serve.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

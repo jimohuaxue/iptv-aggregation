@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily IPTV aggregator update
+
+[Timer]
+OnCalendar=*-*-* 05:30:00
+RandomizedDelaySec=600
+Persistent=true
+Unit=iptv-aggregator.service
+
+[Install]
+WantedBy=timers.target

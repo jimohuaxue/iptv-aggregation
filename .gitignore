@@ -1,0 +1,19 @@
+# local deployment / personal overrides
+config.local.yaml
+
+# generated data
+data/
+output/
+logs/
+*.tmp
+*.part
+
+# python
+.venv/
+__pycache__/
+*.pyc
+
+# editor / os
+.DS_Store
+.idea/
+.vscode/

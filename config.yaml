@@ -1,0 +1,141 @@
+# IPTV 聚合器配置
+# 可选：如果下载源站需要代理，在这里填 HTTP 代理（也可用环境变量 IPTV_PROXY 覆盖）
+# 流媒体测速默认直连（更接近播放器实际行为）
+
+proxy: ""
+
+paths:
+  data: data
+  output: output
+  logs: logs
+
+download:
+  timeout: 180
+  retries: 3
+  max_age_hours: 12        # 缓存文件超过这个时间才重新下载
+  concurrency: 6
+
+serve:
+  host: 0.0.0.0
+  port: 8088
+  # 写进 M3U 的 EPG 地址，播放器需要能访问；部署时改成你的局域网/公网地址
+  public_url: http://127.0.0.1:8088
+
+playlist:
+  include_nsfw: false
+  flags: true              # 分组名加国旗 emoji
+  keep_user_agent: true    # 保留 iptv-org 的 http-user-agent / referrer
+  max_streams_per_channel: 3   # 精简版每个频道最多保留几个可用源
+  cn_keep_all: true        # 中文频道保留全部可用源（多分辨率都放进去）
+
+epg:
+  enabled: true
+  hours_back: 6
+  hours_ahead: 48
+  include_desc: true
+  desc_max: 240
+  sources:
+    z51zmt:
+      enabled: true
+      url: https://dl.51zmt.top/dl/e.xml
+      priority: 5
+    epgshare:
+      enabled: true
+      index: https://epgshare01.online/epgshare01/
+      base: https://epgshare01.online/epgshare01/
+      priority: 10
+      exclude:
+        - epg_ripper_ALL_SOURCES1.xml.gz
+        - epg_ripper_DUMMY_CHANNELS.xml.gz
+        - epg_ripper_US_LOCALS1.xml.gz
+    fanmingming:
+      enabled: true
+      url: https://live.fanmingming.com/e.xml
+      priority: 20
+    epg_extra:
+      - name: 112114
+        url: https://epg.112114.xyz/pp.xml.gz
+        path: epg_112114.xml.gz
+        priority: 25
+        country: CN
+      - name: yang-epg
+        url: https://iptv.yang-1989.xyz/epg.xml.gz
+        path: epg_yang.xml.gz
+        priority: 26
+        country: CN
+    epg_pw:
+      enabled: true
+      url_template: https://epg.pw/xmltv/epg_{cc}.xml
+      countries: [CN, JP, RU, TW, HK]
+      priority: 30
+
+health:
+  enabled: true
+  concurrency: 60          # 160 会触发本机/NAT 连接超时，60 稳定
+  retry: true              # 失败项低并发重试一次
+  max_age_hours: 12        # 已有测速结果 12h 内复用，只测新 URL
+  timeout: 8
+  connect_timeout: 4
+  max_redirects: 4
+  min_bytes: 64
+  use_proxy: false         # true = 通过 proxy 测速
+
+# 用 ffprobe 探测中文可用源的真实分辨率（用于 4K/1080p 排序和分组）
+probe:
+  enabled: true
+  concurrency: 64
+  timeout: 6
+  retry_timeout: 15        # 超时项再用 15s 重试一次
+  only_ok: true            # 只探测测速通过的 URL
+
+sources:
+  m3u:
+    - name: iptv-org-country
+      url: https://iptv-org.github.io/iptv/index.country.m3u
+    - name: free-tv
+      url: https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8
+  # 中文源（央视/卫视/地方/港澳台，多分辨率 4K/1080p 全收）
+  m3u_cn:
+    - name: fanmingming-itv
+      url: https://live.fanmingming.com/tv/m3u/itv.m3u
+    - name: fanmingming-index
+      url: https://live.fanmingming.com/tv/m3u/index.m3u
+    - name: fanmingming-ipv6
+      url: https://live.fanmingming.com/tv/m3u/ipv6.m3u
+    - name: bestfan-cn
+      url: https://raw.githubusercontent.com/best-fan/iptv-sources/master/cn_all.m3u8
+    - name: xiaotian-full
+      url: https://raw.githubusercontent.com/xiaotian112233/iptv-m3u/main/live_full.m3u
+    - name: k24-all
+      url: https://raw.githubusercontent.com/Kevin2025-sys/IPTV-Free-24H/main/playlist_all.m3u
+    - name: gavin-hd
+      url: https://gavin-gu-oss.github.io/iptv-curated-feed/CCTV-Satellite-HD.m3u
+    - name: zbds
+      url: https://live.zbds.top/tv/iptv4.m3u
+    - name: vbsky
+      url: https://cdn.jsdelivr.net/gh/vbskycn/iptv@master/tv/iptv4.m3u
+    - name: ccsh
+      url: https://raw.githubusercontent.com/CCSH/IPTV/main/live.m3u
+    - name: yang-migu
+      url: https://raw.githubusercontent.com/YanG-1989/m3u/main/Gather.m3u
+    - name: lanhanw-hd
+      url: https://cdn.jsdelivr.net/gh/admin11044/iptv-1080p-4k@main/output/index.m3u
+    - name: lanhanw-4k
+      url: https://cdn.jsdelivr.net/gh/admin11044/iptv-1080p-4k@main/output/4k.m3u
+    - name: mytv
+      url: https://cdn.jsdelivr.net/gh/lwp312881667/mytv-cloud@main/output/mytv.m3u
+    - name: guovin
+      url: https://cdn.jsdelivr.net/gh/Guovin/iptv-api@gd/output/result.m3u
+    - name: zbefine
+      url: https://cdn.jsdelivr.net/gh/zbefine/iptv/iptv.m3u
+  api:
+    channels: https://iptv-org.github.io/api/channels.json
+    countries: https://iptv-org.github.io/api/countries.json
+    categories: https://iptv-org.github.io/api/categories.json
+
+# 成人 / 情色内容（可选模块）：单独生成 output/iptv_adult*.m3u，不混进主列表
+# 默认关闭；仓库不内置任何成人源，需要的话自行在 sources 里填公开源
+adult:
+  enabled: false
+  exclude_keywords: [teen, young, child, kid, loli, school, underage, little, "幼", "萝"]
+  sources: []

@@ -1,0 +1,4 @@
+requests>=2.31
+PyYAML>=6.0
+aiohttp>=3.9
+opencc-python-reimplemented>=0.1.7
