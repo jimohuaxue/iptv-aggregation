@@ -58,6 +58,10 @@ def load_config(path: str | os.PathLike | None = None) -> dict:
     if local.exists():
         cfg = _deep_merge(cfg, yaml.safe_load(local.read_text(encoding="utf-8")) or {})
     cfg["proxy"] = os.environ.get("IPTV_PROXY", cfg.get("proxy") or "").strip() or None
+    # 公网/CI 部署时可用环境变量覆盖写进 M3U 的 EPG 地址
+    pub = os.environ.get("IPTV_PUBLIC_URL", "").strip()
+    if pub:
+        cfg.setdefault("serve", {})["public_url"] = pub.rstrip("/")
     cfg["_root"] = ROOT
     return cfg
 

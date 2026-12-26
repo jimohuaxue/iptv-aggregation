@@ -1,0 +1,55 @@
+name: Update playlists
+
+# 每天 05:30 KST (UTC+9) = 20:30 UTC 自动抓源、测速、探测分辨率、重建 EPG 并发布到 outputs 分支
+on:
+  schedule:
+    - cron: "30 20 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: update-playlists
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      IPTV_PUBLIC_URL: https://raw.githubusercontent.com/${{ github.repository }}/outputs
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          ffprobe -version >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      - name: Build playlists + EPG
+        run: python scripts/build.py
+
+      - name: Job summary
+        run: |
+          echo "## Build result" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          python -c "import json; s=json.load(open('output/stats.json')); print(json.dumps({k: s.get(k) for k in ('built_at','entries','unique_channels','countries','health','epg','cn')}, ensure_ascii=False, indent=1))" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish to outputs branch
+        run: |
+          set -euo pipefail
+          cd output
+          rm -f iptv_adult*.m3u
+          git init -q -b outputs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "playlists $(date -u +%FT%TZ)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" outputs
