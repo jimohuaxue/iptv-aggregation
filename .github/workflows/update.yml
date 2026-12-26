@@ -46,7 +46,6 @@ jobs:
         run: |
           set -euo pipefail
           cd output
-          rm -f iptv_adult*.m3u
           cat > README.md <<'MD'
           # 自动生成的播放列表（outputs 分支）
 
@@ -63,6 +62,7 @@ jobs:
           | `iptv_cn_4k.m3u` | 中文 4K/8K |
           | `countries/<CC>.m3u` | 按国家/地区拆分（索引 `countries/index.json`） |
           | `epg.xml` / `epg.xml.gz` | XMLTV 节目单 |
+          | `iptv_adult.m3u` / `iptv_adult_working.m3u` | 🔞 成人列表（单独文件，不混进主列表） |
           | `stats.json` / `report.md` | 统计与报告 |
 
           raw 地址（把 `<路径>` 换成上表文件）：

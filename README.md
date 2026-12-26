@@ -75,9 +75,10 @@ EPG 地址已写进 M3U 的 `url-tvg`，一般不用手动填。
 | 节目单 | `https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/epg.xml`（或 `epg.xml.gz`） |
 | 按国家 | `https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/countries/CN.m3u`（索引 `countries/index.json`） |
 | 统计 / 报告 | `.../outputs/stats.json`、`.../outputs/report.md` |
+| 🔞 成人列表 | `.../outputs/iptv_adult.m3u`（全量）、`.../outputs/iptv_adult_working.m3u`（仅可用源） |
 
 - 自动更新的 M3U 里 `url-tvg` 指向 `https://raw.githubusercontent.com/.../outputs/epg.xml`，播放器会自动拉节目单
-- `outputs` 分支只放主列表，不含成人列表（`iptv_adult*.m3u` 只在自部署时生成，且永远不混进主列表）
+- 成人列表永远是单独文件，不会混进主列表；不想看就别加这两个文件
 - `outputs` 分支每次都是单提交强制覆盖（不累积历史，仓库不会变大）
 - 国内访问 raw.githubusercontent.com 不稳定时可以套加速前缀，或自己部署一份（见下文 systemd）
 - 工作流通过环境变量 `IPTV_PUBLIC_URL` 覆盖 `serve.public_url`（本地部署不需要设）
