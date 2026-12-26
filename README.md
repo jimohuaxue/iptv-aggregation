@@ -22,7 +22,7 @@
   输出 720p+ / 1080p+ / 4K 三档
 - **按国家拆分**：每个国家/地区单独一个 `countries/<CC>.m3u`
 - **开箱即用**：内置 HTTP 服务 + 状态面板，systemd 用户服务 + 每日定时更新
-- **可选成人模块**：单独列表、默认关闭，仓库不内置任何源
+- **成人模块**：单独列表（`iptv_adult*.m3u`）、独立测速，不混进主列表；不想要就把 `adult.enabled` 设为 `false`
 
 ## 环境要求
 
@@ -77,6 +77,7 @@ EPG 地址已写进 M3U 的 `url-tvg`，一般不用手动填。
 | 统计 / 报告 | `.../outputs/stats.json`、`.../outputs/report.md` |
 
 - 自动更新的 M3U 里 `url-tvg` 指向 `https://raw.githubusercontent.com/.../outputs/epg.xml`，播放器会自动拉节目单
+- `outputs` 分支只放主列表，不含成人列表（`iptv_adult*.m3u` 只在自部署时生成，且永远不混进主列表）
 - `outputs` 分支每次都是单提交强制覆盖（不累积历史，仓库不会变大）
 - 国内访问 raw.githubusercontent.com 不稳定时可以套加速前缀，或自己部署一份（见下文 systemd）
 - 工作流通过环境变量 `IPTV_PUBLIC_URL` 覆盖 `serve.public_url`（本地部署不需要设）
@@ -96,7 +97,7 @@ iptv-aggregation/
 │   ├── epg.py               # EPG 索引、匹配、裁剪、合并 → output/epg.xml
 │   ├── healthcheck.py       # aiohttp 并发测速 → data/health.json
 │   ├── probe.py             # ffprobe 分辨率探测 → data/probe.json
-│   ├── adult.py             # 可选成人列表（默认关闭）
+│   ├── adult.py             # 成人列表（单独输出，默认开启）
 │   ├── build.py             # 总调度：生成 M3U / 精简列表 / countries / stats / report
 │   ├── serve.py             # HTTP 服务 + 状态面板
 │   └── install_service.sh   # 安装 systemd 用户服务
@@ -122,7 +123,7 @@ iptv-aggregation/
 | `health.concurrency` / `health.max_age_hours` | 测速并发（默认 60）与结果缓存时间 |
 | `probe.concurrency` / `probe.timeout` / `probe.retry_timeout` | ffprobe 探测并发与超时 |
 | `sources.m3u` / `sources.m3u_cn` | 全球 / 中文 M3U 源列表 |
-| `adult.enabled` / `adult.sources` | 可选成人模块（默认 `false`，自行填源） |
+| `adult.enabled` / `adult.sources` | 成人模块开关（默认开启）与源列表，单独输出 `iptv_adult*.m3u` |
 
 ## 定时更新与后台服务
 
@@ -172,7 +173,7 @@ serve.py          0.0.0.0:8088 提供文件 + 状态面板
 ./run.sh --force-fetch         # 强制重新下载所有源
 .venv/bin/python scripts/epg.py       # 单独重建 EPG
 .venv/bin/python scripts/probe.py     # 单独探测中文分辨率
-.venv/bin/python scripts/adult.py     # 单独生成成人列表（需先启用）
+.venv/bin/python scripts/adult.py     # 单独生成成人列表
 ```
 
 ## 数据来源
@@ -216,7 +217,7 @@ serve.py          0.0.0.0:8088 提供文件 + 状态面板
 ## 免责声明
 
 本项目仅聚合网络上公开可访问的直播流链接，不存储、不转播任何视频内容；所有频道与节目版权归原广播机构所有。
-如有侵权请联系删除。使用者应自行遵守所在地区的法律法规。成人模块默认关闭，仓库不内置任何成人源。
+如有侵权请联系删除。使用者应自行遵守所在地区的法律法规。成人模块单独输出，可在 `adult.enabled` 关闭。
 
 ## License
 

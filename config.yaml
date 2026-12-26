@@ -133,9 +133,16 @@ sources:
     countries: https://iptv-org.github.io/api/countries.json
     categories: https://iptv-org.github.io/api/categories.json
 
-# 成人 / 情色内容（可选模块）：单独生成 output/iptv_adult*.m3u，不混进主列表
-# 默认关闭；仓库不内置任何成人源，需要的话自行在 sources 里填公开源
+# 成人 / 情色内容：单独生成 output/iptv_adult*.m3u，不混进主列表（想关掉就设 enabled: false）
 adult:
-  enabled: false
+  enabled: true
   exclude_keywords: [teen, young, child, kid, loli, school, underage, little, "幼", "萝"]
-  sources: []
+  sources:
+    - name: chinaiptv-xxx
+      url: https://raw.githubusercontent.com/hujingguang/ChinaIPTV/main/xxx.m3u8
+    - name: adultiptv-official
+      url: https://adultiptv.net/chs.m3u
+    - name: m3u-cl-xxx
+      url: https://m3u.cl/lista/XXX.m3u
+    - name: iptvmate-adult
+      url: https://iptvmate.net/files/adult.m3u
