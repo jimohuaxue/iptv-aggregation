@@ -18,6 +18,10 @@ jobs:
           pip install -r requirements.txt
       - name: Syntax check
         run: python -m py_compile scripts/*.py
+      - name: Offline regression tests
+        run: |
+          ffmpeg -version >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python -m unittest discover -s tests -v
       - name: Validate config.yaml
         run: python -c "import yaml; yaml.safe_load(open('config.yaml'))"
       - name: Check no local config committed

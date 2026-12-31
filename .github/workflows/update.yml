@@ -32,14 +32,34 @@ jobs:
           pip install -r requirements.txt
           ffprobe -version >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y ffmpeg)
 
+      - name: Offline regression tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Restore playback history (no URLs)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/quality.sqlite3
+          key: playback-v1-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            playback-v1-${{ github.ref_name }}-
+
       - name: Build playlists + EPG
         run: python scripts/build.py
+
+      - name: Validate subscriptions and guide before publication
+        run: python scripts/validate.py
+
+      - name: Save quality history
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/quality.sqlite3
+          key: playback-v1-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Job summary
         run: |
           echo "## Build result" >> "$GITHUB_STEP_SUMMARY"
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
-          python -c "import json; s=json.load(open('output/stats.json')); print(json.dumps({k: s.get(k) for k in ('built_at','entries','unique_channels','countries','health','epg','cn')}, ensure_ascii=False, indent=1))" >> "$GITHUB_STEP_SUMMARY"
+          python -c "import json; s=json.load(open('output/stats.json')); print(json.dumps({k: s.get(k) for k in ('generated_at','entries','unique_channels','countries','health','epg','cn','quality')}, ensure_ascii=False, indent=1))" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish to outputs branch
@@ -49,12 +69,16 @@ jobs:
           cat > README.md <<'MD'
           # 自动生成的播放列表（outputs 分支）
 
-          由 [`.github/workflows/update.yml`](../.github/workflows/update.yml) 每天 05:30 (KST) 自动重建，
+          由 [`.github/workflows/update.yml`](https://github.com/__REPO__/blob/main/.github/workflows/update.yml) 每天 05:30 (KST) 自动重建，
           每次单提交强制覆盖，不累积历史。
 
           | 文件 | 说明 |
           |---|---|
-          | `iptv_working.m3u` | 仅测速通过的源（推荐） |
+          | `iptv_cn_best.m3u` / `iptv_best.m3u` | 中文优选 / 全球优选，每台一条 |
+          | `iptv_cn_backup.m3u` | 中文主备，每台最多两条 |
+          | `iptv_cn_verified.m3u` / `iptv_cn_4k_verified.m3u` | 抽检实际解码通过 / 其中的实测 4K |
+          | `iptv_stable.m3u` | 多日解码稳定，积累样本前为空 |
+          | `iptv_working.m3u` | HTTP 初检通过，不保证解码 |
           | `iptv.m3u` | 全量（按国家分组） |
           | `iptv_cn.m3u` | 中文频道（含港澳台）多分辨率 |
           | `iptv_cn_hd.m3u` | 中文 720p+ |

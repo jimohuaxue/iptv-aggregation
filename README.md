@@ -8,8 +8,30 @@
 > probe real resolutions with ffprobe, and publish M3U playlists + a trimmed EPG over HTTP.
 
 > **▶ 直接用播放器打开：** [**`outputs` 分支**](https://github.com/jimohuaxue/iptv-aggregation/tree/outputs) 里是每天自动更新的成品，
-> 推荐 `https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/iptv_working.m3u`
+> 推荐 `https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/iptv_cn_best.m3u`
 > （中文台：`.../outputs/iptv_cn.m3u`、`.../outputs/iptv_cn_4k.m3u`；节目单：`.../outputs/epg.xml`）
+
+## 选哪份订阅？
+
+在 [outputs 分支](https://github.com/jimohuaxue/iptv-aggregation/tree/outputs) 的 `stats.json` 确认当前快照已包含 `quality`，再使用下面的新增订阅。本地直接在面板复制链接。旧订阅文件名不变。
+
+| 文件 | 用法 |
+|---|---|
+| `iptv_cn_best.m3u` | 日常选台。每个中文频道一条，必须测到视频参数，优先解码通过的线路 |
+| `iptv_cn_backup.m3u` | 每台最多两条，主线在前，手动切换备用；不是自动故障转移 |
+| `iptv_cn_verified.m3u` | 近期 FFmpeg 实际解码通过的中文抽样，可能一个频道多条 |
+| `iptv_cn_4k_verified.m3u` | 同时通过探测和解码，二者均不低于 3840×2160 |
+| `iptv_best.m3u` | 全球每台一条；未探测的海外源可能仅通过 HTTP 初检 |
+| `iptv_stable.m3u` | 当前解码通过，近七个 UTC 日至少三天有样本，成功比例 ≥80%，每台最多一条。冷启动时只有文件头 |
+
+### 检测与排序
+
+- HTTP 只读取响应开头；`working` 与分国家列表剔除已知纯音频，不等同于实播。中文分辨率档不再相信台名，成功参数默认 24 小时过期，失败默认 12 小时再试。
+- `quality.limit` 默认每轮选 320 个候选，先 UHD，再按频道轮选央视、卫视、港澳台、地方及其余频道。优先覆盖更多频道，不是全网逐条解码。默认 4 路并发，单路 18 秒超时，解码目标 4 秒，至少 75% 时长、4 帧且相邻媒体时间戳跳跃不超过 1 秒；不保存媒体。只代表本次短样本，不证明长期不卡或原生画质。
+- 解码结果复用 12 小时。近期已知解码失败者不参与优选，已验证者优先；同级比较历史成功率 35、首帧速度 20、短样本连续性 20、实测清晰度 15、音轨和码率信息 10。无解码数据时以中性历史/连续性及折减后的 HTTP 延迟估计，未知音轨或码率不加分。
+- `data/quality.sqlite3` 按 URL 摘要、UTC 日保留最后一次解码结果或 HTTP 失败；单纯 HTTP 成功不记作播放成功，缺测不补齐。同日反复构建不累加天数。GitHub 只缓存此数据库，缓存被清除会重新积累，和本机结果独立。
+- HTTP 部署可在 `config.local.yaml` 设置 `serve.dynamic_epg: true`，按访问地址生成节目单链接，静态下载文件仍使用 `serve.public_url`。GitHub 使用 `IPTV_PUBLIC_URL`。网络变化时需随之更新播放器中的订阅入口。
+- `python -m unittest discover -s tests -v` 运行离线测试（需要 FFmpeg）。完整构建后运行 `python scripts/validate.py` 检查节目单、主备、解码、清晰度和独立列表；标准发布工作流验证失败不会覆盖上次快照。
 
 ## 特性
 
@@ -27,7 +49,8 @@
 ## 环境要求
 
 - Python 3.10+（建议 3.12）
-- `ffmpeg` / `ffprobe`（分辨率探测用，Debian/Ubuntu `apt install ffmpeg`，Arch `pacman -S ffmpeg`）
+- 媒体检查需要 Linux、动态链接的 `ffmpeg` / `ffprobe` 和 `cc`（Debian/Ubuntu `apt install ffmpeg build-essential`，Arch `pacman -S ffmpeg base-devel`）。临时目录需允许加载动态库，路径不含空格或冒号。
+- 仅给这两个子进程加载 TCP 目的地址过滤器，拒绝私网、回环、链路本地等地址，包括播放清单子请求；启动时用本机监听器自检，过滤器不可用时不执行媒体请求。不改系统网络，也不能代替隔离不可信解码器的操作系统沙箱。
 - 可选：HTTP 代理（部分源站需要）
 
 ## 快速开始
@@ -39,7 +62,7 @@ cd iptv-aggregation
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
-./run.sh                            # 抓取 → 解析 → EPG → 测速 → 探测分辨率 → 生成（首次约 20–30 分钟）
+./run.sh                            # 抓取 → 解析 → EPG → 测速 → 探测分辨率 → 生成（耗时取决于网络和解码预算）
 .venv/bin/python scripts/serve.py   # 前台启动 HTTP 服务，默认 0.0.0.0:8088
 ```
 
@@ -67,7 +90,7 @@ EPG 地址已写进 M3U 的 `url-tvg`，一般不用手动填。
 | 文件 | 地址 |
 |---|---|
 | 全量 | `https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/iptv.m3u` |
-| 仅可用源（推荐） | `https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/iptv_working.m3u` |
+| HTTP 初检通过 | `https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/iptv_working.m3u` |
 | 中文（多分辨率） | `https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/iptv_cn.m3u` |
 | 中文 720p+ | `https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/iptv_cn_hd.m3u` |
 | 中文 1080p+ | `https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/iptv_cn_1080p.m3u` |
@@ -167,10 +190,11 @@ serve.py          0.0.0.0:8088 提供文件 + 状态面板
 常用参数：
 
 ```bash
-./run.sh --skip-fetch          # 只用本地缓存
-./run.sh --skip-health         # 不测速
+./run.sh --skip-fetch          # 不下载源文件，仍会执行其他检测
+./run.sh --skip-health         # 不测速，不发起新解码
+./run.sh --skip-decode         # 仅复用近期解码样本
 ./run.sh --skip-epg            # 不重建节目单
-./run.sh --skip-probe          # 不探测分辨率
+./run.sh --skip-probe          # 不探测分辨率，不发起新解码
 ./run.sh --force-fetch         # 强制重新下载所有源
 .venv/bin/python scripts/epg.py       # 单独重建 EPG
 .venv/bin/python scripts/probe.py     # 单独探测中文分辨率
@@ -209,11 +233,11 @@ serve.py          0.0.0.0:8088 提供文件 + 状态面板
 
 ## 已知限制
 
-- 公开源大量失效 / 地域限制，可用率通常 50%–70%，`iptv_working.m3u` 才是日常用的
+- 公开源大量失效 / 地域限制，可用率通常 50%–70%，请优先使用优选或解码验证列表
 - 节目单覆盖约 25%：县市级地方台在公开 EPG 里本来就没有
 - 4K 源很少且启动慢（部分 4K 流需要 10s 以上才出画面）
 - 测速并发不要开太高（>100 时部分家用 NAT 会出现大量连接超时），默认 60 已带失败重试
-- 首次运行需要下载约 300 MB、耗时 20–30 分钟（取决于网络和测速并发）
+- 首次运行需要下载约 300 MB、耗时取决于网络、并发和解码抽检预算
 
 ## 免责声明
 

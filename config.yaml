@@ -16,6 +16,7 @@ download:
   concurrency: 6
 
 serve:
+  dynamic_epg: false       # 本机 HTTP 订阅需跟随播放器访问地址时开启
   host: 0.0.0.0
   port: 8088
   # 写进 M3U 的 EPG 地址，播放器需要能访问；部署时改成你的局域网/公网地址
@@ -83,10 +84,23 @@ health:
 # 用 ffprobe 探测中文可用源的真实分辨率（用于 4K/1080p 排序和分组）
 probe:
   enabled: true
-  concurrency: 64
+  max_age_hours: 24        # 成功探测也必须刷新
+  failure_age_hours: 12
+  concurrency: 32
   timeout: 6
   retry_timeout: 15        # 超时项再用 15s 重试一次
   only_ok: true            # 只探测测速通过的 URL
+
+quality:
+  enabled: true            # 实际解码抽检，不保存视频
+  limit: 320               # 优先 UHD、央视、卫视，其次港澳台和地方台
+  concurrency: 4
+  timeout: 18
+  sample_seconds: 4
+  max_age_hours: 12
+  health_age_hours: 24
+  min_days: 3              # 最近七个 UTC 日，至少三天有样本
+  min_rate: 0.8
 
 sources:
   m3u:

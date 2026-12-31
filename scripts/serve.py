@@ -5,10 +5,15 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
+import re
+import socket
 import sys
-from string import Template
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
+from ipaddress import IPv4Address, IPv6Address
 from pathlib import Path
+from string import Template
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import OUTPUT, load_config, setup_logging  # noqa: E402
@@ -45,13 +50,23 @@ code{background:#161b22;border:1px solid #30363d;padding:1px 6px;border-radius:5
   <div class="card"><div class="n">${countries}</div><div class="l">国家 / 地区</div></div>
   <div class="card"><div class="n">${epg_cov}%</div><div class="l">EPG 覆盖率</div></div>
   <div class="card"><div class="n">${epg_prog}</div><div class="l">节目条数</div></div>
-  <div class="card"><div class="n">${ok_pct}%</div><div class="l">源可用率</div></div>
-  <div class="card"><div class="n">${cn_working}</div><div class="l">中文可用频道（含港澳台）</div></div>
-  <div class="card"><div class="n">${adult_entries}</div><div class="l">成人频道（单独列表）</div></div>
+  <div class="card"><div class="n">${ok_pct}%</div><div class="l">源 HTTP 初检通过率</div></div>
+  <div class="card"><div class="n">${cn_working}</div><div class="l">中文频道（含港澳台，HTTP 初检通过）</div></div>
+  <div class="card"><div class="n">${adult_entries}</div><div class="l">成人频道（单独列表，HTTP 初检通过）</div></div>
 </div>
+<h3>精选订阅</h3>
+<div class="links">
+  <a class="alt" href="/iptv_best.m3u">iptv_best.m3u（全球综合优选）</a>
+  <a class="alt" href="/iptv_cn_best.m3u">iptv_cn_best.m3u（中文综合优选）</a>
+  <a href="/iptv_cn_backup.m3u">iptv_cn_backup.m3u（中文备用源）</a>
+  <a href="/iptv_cn_verified.m3u">iptv_cn_verified.m3u（中文·解码验证）</a>
+  <a href="/iptv_cn_4k_verified.m3u">iptv_cn_4k_verified.m3u（中文 4K·解码验证）</a>
+  <a class="ghost" href="/iptv_stable.m3u">iptv_stable.m3u（稳定源，需多天样本）</a>
+</div>
+<h3>其他订阅、节目单与报告</h3>
 <div class="links">
   <a href="/iptv.m3u">iptv.m3u（全量）</a>
-  <a class="alt" href="/iptv_working.m3u">iptv_working.m3u（仅可用源）</a>
+  <a class="alt" href="/iptv_working.m3u">iptv_working.m3u（HTTP 初检通过）</a>
   <a class="alt" href="/iptv_cn.m3u">iptv_cn.m3u（中文·多分辨率）</a>
   <a class="ghost" href="/iptv_cn_hd.m3u">iptv_cn_hd.m3u（中文 720p+）</a>
   <a class="ghost" href="/iptv_cn_1080p.m3u">iptv_cn_1080p.m3u（中文 1080p+）</a>
@@ -60,21 +75,46 @@ code{background:#161b22;border:1px solid #30363d;padding:1px 6px;border-radius:5
   <a class="ghost" href="/epg.xml">epg.xml</a>
   <a class="ghost" href="/epg.xml.gz">epg.xml.gz</a>
   <a class="ghost" href="/iptv_adult.m3u">iptv_adult.m3u（🔞 全量）</a>
-  <a class="ghost" href="/iptv_adult_working.m3u">iptv_adult_working.m3u（🔞 可用）</a>
+  <a class="ghost" href="/iptv_adult_working.m3u">iptv_adult_working.m3u（🔞 HTTP 初检通过）</a>
   <a class="ghost" href="/stats.json">stats.json</a>
   <a class="ghost" href="/report.md">report.md</a>
 </div>
 <h3>频道最多的国家 / 地区</h3>
-<table><thead><tr><th>国家 / 地区</th><th class="r">条目</th><th class="r">频道</th><th class="r">有 EPG</th><th class="r">可用频道</th></tr></thead>
+<table><thead><tr><th>国家 / 地区</th><th class="r">条目</th><th class="r">频道</th><th class="r">有 EPG</th><th class="r">HTTP 初检通过频道</th></tr></thead>
 <tbody>${rows}</tbody></table>
 <div class="note">
 在 TiviMate / OTT Navigator / Kodi / VLC / mpv 里添加播放列表：<br>
-<code>${base}/iptv_working.m3u</code>（推荐，已剔除失效源）或 <code>${base}/iptv.m3u</code>（全量）<br>
-节目单已写进 M3U 的 <code>url-tvg</code>，一般无需手动填写；如需手动：<code>${base}/epg.xml</code><br>
+<code>${base}/iptv_best.m3u</code>（全球综合优选）或 <code>${base}/iptv_cn_best.m3u</code>（中文综合优选）<br>
+HTTP 初检只检查源能否响应，不保证能播放。需要确认视频能解码时，请选 verified 列表。<br>
+主列表已通过 <code>url-tvg</code> 指定节目单；如需手动填写：<code>${base}/epg.xml</code><br>
 🔞 成人/情色频道在单独的 <code>iptv_adult.m3u</code> / <code>iptv_adult_working.m3u</code>，不混入主列表。
 </div>
 </div></body></html>
 """
+
+
+def valid_host(host: str) -> bool:
+    """Accept only a DNS name, IPv4 or bracketed IPv6, with an optional port."""
+    match = re.fullmatch(r"(\[[0-9a-fA-F:.]+\]|[a-zA-Z0-9.-]{1,254})(?::([0-9]{1,5}))?", host)
+    if not match:
+        return False
+    name, port = match.groups()
+    if port and not 1 <= int(port) <= 65535:
+        return False
+    try:
+        if name.startswith("["):
+            IPv6Address(name[1:-1])
+        elif re.fullmatch(r"[0-9.]+", name):
+            IPv4Address(name)
+        else:
+            name = name.removesuffix(".")
+            return len(name) <= 253 and all(
+                re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?", label)
+                for label in name.split(".")
+            )
+    except ValueError:
+        return False
+    return True
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -83,19 +123,55 @@ class Handler(SimpleHTTPRequestHandler):
 
     def end_headers(self):
         self.send_header("Access-Control-Allow-Origin", "*")
-        if self.path.split("?")[0] in ("/iptv.m3u", "/iptv_working.m3u", "/epg.xml", "/epg.xml.gz",
-                                       "/stats.json", "/report.md", "/", "/index.html"):
+        path = getattr(self, "path", "").split("?", 1)[0]
+        if (getattr(self, "is_playlist", False)
+                or path in ("/epg.xml", "/epg.xml.gz", "/stats.json", "/report.md", "/", "/index.html")):
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
-    def do_GET(self):
-        if self.path.split("?")[0] in ("/", "/index.html"):
-            self.send_dashboard()
+    def send_head(self):
+        dashboard = self.path.split("?", 1)[0] in ("/", "/index.html")
+        path = self.translate_path(self.path)
+        self.is_playlist = path.lower().endswith(".m3u")
+        dynamic = self.is_playlist and getattr(self.server, "dynamic_epg", False)
+        if not dashboard and not dynamic:
+            return super().send_head()
+        hosts = self.headers.get_all("Host", [])
+        if len(hosts) != 1 or not valid_host(hosts[0]):
+            self.send_error(400, "Invalid Host")
             return
-        super().do_GET()
+        base = f"http://{hosts[0]}"
+        if dashboard:
+            return self.send_dashboard(base)
+        return self.send_playlist(path, base)
 
-    def send_dashboard(self):
-        base = f"http://{self.headers.get('Host', '127.0.0.1:8088')}"
+    def send_playlist(self, path, base):
+        try:
+            playlist = open(path, "rb")
+        except (OSError, ValueError):
+            self.send_error(404, "File not found")
+            return
+        with playlist:
+            first = playlist.readline()
+            if not first.removeprefix(b"\xef\xbb\xbf").startswith(b"#EXTM3U"):
+                return super().send_head()
+            url = f"{base}/epg.xml".encode("ascii")
+            header, count = re.subn(
+                rb'(\s(?:url-tvg|x-tvg-url)\s*=\s*")[^"]*"', rb'\g<1>' + url + b'"', first, flags=re.I
+            )
+            if not count:
+                return super().send_head()
+            # Stream the unchanged body from the same file, even during an atomic rebuild.
+            size = os.fstat(playlist.fileno()).st_size - len(first) + len(header)
+            self.send_response(200)
+            self.send_header("Content-Type", self.guess_type(path))
+            self.send_header("Content-Length", str(size))
+            self.end_headers()
+            if self.command == "GET":
+                self.wfile.write(header)
+                self.copyfile(playlist, self.wfile)
+
+    def send_dashboard(self, base):
         try:
             stats = json.loads((OUTPUT / "stats.json").read_text(encoding="utf-8"))
         except Exception:  # noqa: BLE001
@@ -122,7 +198,11 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(page)))
         self.end_headers()
-        self.wfile.write(page)
+        return BytesIO(page)
+
+
+class IPv6HTTPServer(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
 
 
 def main(argv=None):
@@ -135,9 +215,13 @@ def main(argv=None):
     host = args.host or cfg["serve"]["host"]
     port = args.port or int(cfg["serve"]["port"])
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    httpd = ThreadingHTTPServer((host, port), Handler)
-    log.info("serving %s on http://%s:%d/", OUTPUT, host, port)
-    print(f"serving {OUTPUT} on http://{host}:{port}/", flush=True)
+    server_cls = IPv6HTTPServer if ":" in host else ThreadingHTTPServer
+    httpd = server_cls((host, port), Handler)
+    httpd.dynamic_epg = cfg["serve"].get("dynamic_epg") is True
+    authority = f"[{host}]" if ":" in host else host
+    url = f"http://{authority}:{httpd.server_port}/"
+    log.info("serving %s on %s", OUTPUT, url)
+    print(f"serving {OUTPUT} on {url}", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (  # noqa: E402
     DATA, OUTPUT, load_config, norm_key, open_maybe_gz, setup_logging,
 )
+from identity import cctv_id, fuzzy_compatible  # noqa: E402
 
 # ---------- Chinese channel aliases (iptv-org id -> Chinese EPG names) ----------
 PROVINCE_ZH = {
@@ -38,7 +39,7 @@ PROVINCE_ZH = {
 CN_ALIASES = {
     "DragonTV.cn": ["东方卫视"],
     "DragonTVInternational.cn": ["东方卫视国际"],
-    "SoutheastTV.cn": ["东南卫视"],
+    "FujianSoutheastTV.cn": ["东南卫视"],
     "FujianStraitsTV.cn": ["海峡卫视"],
     "BingtuanSatelliteTV.cn": ["兵团卫视"],
     "KangbaTV.cn": ["康巴卫视"],
@@ -60,12 +61,32 @@ CN_ALIASES = {
     "SichuanSatelliteTV.cn": ["四川卫视"],
     "TianjinTV.cn": ["天津卫视"],
     "XiamenStarTVChina.cn": ["厦门卫视"],
-    "ChongqingTV.cn": ["重庆卫视"],
+    "ChongqingSatelliteTV.cn": ["重庆卫视"],
+    "AnhuiSatelliteTV.cn": ["安徽卫视"],
+    "BeijingSatelliteTV.cn": ["北京卫视"],
+    "GansuSatelliteTV.cn": ["甘肃卫视"],
+    "GuangxiTV.cn": ["广西卫视"],
+    "HainanSatelliteTV.cn": ["海南卫视"],
+    "HenanTVSatellite.cn": ["河南卫视"],
+    "HubeiSatelliteTV.cn": ["湖北卫视"],
+    "JiangsuSatelliteTV.cn": ["江苏卫视"],
+    "JilinSatelliteTV.cn": ["吉林卫视"],
+    "NingxiaSatelliteChannel.cn": ["宁夏卫视"],
+    "ShaanxiSatelliteTV.cn": ["陕西卫视"],
+    "ShandongSatelliteTV.cn": ["山东卫视"],
+    "ShanxiTV.cn": ["山西卫视"],
+    "ShenzhenSatelliteTV.cn": ["深圳卫视"],
+    "YunnanSatelliteTV.cn": ["云南卫视"],
+    "ZhejiangSatelliteTV.cn": ["浙江卫视"],
     "CETV1.cn": ["中国教育电视台", "CETV1"],
     "CETV2.cn": ["中国教育电视台", "CETV2"],
     "CETV3.cn": ["中国教育电视台", "CETV3"],
-    "CCTV5Plus.cn": ["CCTV5+"],
+    "CCTV4Asia.cn": ["CCTV4", "CCTV4亚洲"],
+    "CCTV4Europe.cn": ["CCTV4EUO", "CCTV4欧洲"],
+    "CCTV4America.cn": ["CCTV4AME", "CCTV4美洲"],
+    "CCTV5Plus.cn": ["CCTV5+", "CCTV5Plus"],
 }
+SATELLITE_IDS = {norm_key(n): cid for cid, names in CN_ALIASES.items() for n in names if "卫视" in n}
 COUNTRY_SUFFIX_ALIAS = {"GB": "uk", "US": "us"}
 
 T_RE = re.compile(r"^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*([+-]\d{4})?")
@@ -166,7 +187,18 @@ def build_index(sources, log):
         try:
             for cid, names in iter_epg_channels(src["path"], src.get("scan_all", False)):
                 total += 1
-                keys = {norm_key(cid)} | {norm_key(n) for n in names}
+                # Fold before norm_key loses full-width '+' or joins FPS to the number.
+                # Never index a single guide under conflicting CCTV identities.
+                station = None
+                if src.get("country") == "CN":
+                    for label in [*names, cid]:
+                        station = cctv_id(label, cid)
+                        if station:
+                            break
+                if station:
+                    keys = {norm_key(station[:-3])}
+                else:
+                    keys = {norm_key(cid)} | {norm_key(n) for n in names}
                 for k in keys:
                     if not k:
                         continue
@@ -198,49 +230,55 @@ def acceptable(ch: dict, src: dict, ch_id: str) -> bool:
     )
 
 
+def _match_keys(ch, meta_alt):
+    cid = ch["id"]
+    cn = ch.get("country_code", "").upper() == "CN"
+    station = cctv_id(cid) if cn else None
+    if station:
+        # Conflicting stream names, provider ordinals and alt_names cannot
+        # override an already resolved CCTV identity (even on a higher-priority feed).
+        return [(norm_key(station), 1), (norm_key(station[:-3]), 1),
+                *((norm_key(a), 3) for a in CN_ALIASES.get(station, ()))]
+
+    keys = []
+    raw = ch.get("raw_id")
+    # A satellite resolved from its name can still carry another station's tvg-id.
+    if raw and not (cn and (raw.isdigit() or cid in SATELLITE_IDS.values())):
+        keys.append((raw.lower(), 0))
+    keys.extend([(norm_key(cid), 1), (norm_key(ch["name"]), 2)])
+    keys.extend((norm_key(a), 3) for a in meta_alt.get(cid, ()))
+    keys.extend((norm_key(a), 3) for a in CN_ALIASES.get(cid, ()))
+    if cn:
+        keys.append((norm_key(cid.split(".")[0]), 4))
+        keys = [(k, strength) for k, strength in keys if SATELLITE_IDS.get(k, cid) == cid]
+    return keys
+
+
 def match_channels(channels: list[dict], alias, fuzzy, meta_alt: dict, log):
-    """Return dict our_id -> match dict."""
-    matched = {}
+    """Keep the best evidence across all streams of a channel, not the last row."""
+    winners = {}
     t0 = time.time()
     for i, ch in enumerate(channels):
         cid = ch["id"]
-        cc = ch.get("country_code", "").upper()
-        keys = []  # (key, strength)
-        if ch.get("raw_id"):
-            keys.append((ch["raw_id"].lower(), 0))
-        keys.append((norm_key(cid), 1))
-        keys.append((norm_key(ch["name"]), 2))
-        for a in meta_alt.get(cid, []):
-            keys.append((norm_key(a), 3))
-        for a in CN_ALIASES.get(cid, []):
-            keys.append((norm_key(a), 3))
-        # province heuristic for .cn satellite channels
-        if cc == "CN" and cid.endswith(".cn"):
-            base = cid[:-3].lower()
-            for en, zh in PROVINCE_ZH.items():
-                if en in base:
-                    keys.append((norm_key(zh + "卫视"), 3))
-                    break
-        if cc == "CN":
-            keys.append((norm_key(cid.split(".")[0]), 4))
+        keys = _match_keys(ch, meta_alt)
 
-        best = None  # (priority, strength, src_idx, ch_id)
+        # All streams of a station compete under the same rank. Any exact
+        # match beats fuzzy; ties use source priority then stable identifiers.
+        best = winners.get(cid)  # (fuzzy, priority, strength, -ratio, src_idx, ch_id)
         for k, strength in keys:
             if not k:
                 continue
             for priority, si, ech in alias.get(k, ()):
-                src = None  # resolved lazily below
-                if best is not None and priority > best[0]:
+                if best is not None and not best[0] and priority > best[1]:
                     continue
                 src = _SOURCES[si]
                 if not acceptable(ch, src, ech):
                     continue
-                cand = (priority, strength, si, ech)
+                cand = (False, priority, strength, 0.0, si, ech)
                 if best is None or cand < best:
                     best = cand
-        if best is None:
+        if best is None or best[0]:
             # fuzzy: containment / high similarity, only within country-compatible sources
-            best_f = None
             for k, _strength in keys:
                 if len(k) < 3:
                     continue
@@ -249,6 +287,15 @@ def match_channels(channels: list[dict], alias, fuzzy, meta_alt: dict, log):
                     src = _SOURCES[si]
                     if not acceptable(ch, src, ech):
                         continue
+                    if ek in SATELLITE_IDS or k in SATELLITE_IDS:
+                        continue
+                    # epgshare `.us2`, `.ca2`, etc. are country designators,
+                    # not station numbers. Only strip them on the ID key.
+                    station_key = ek
+                    if src["scope"] == "global" and ek == norm_key(ech):
+                        station_key = norm_key(re.sub(r"\.[a-zA-Z]{2}\d+$", "", ech))
+                    if not fuzzy_compatible(k, station_key):
+                        continue
                     shorter, longer = (k, ek) if len(k) <= len(ek) else (ek, k)
                     ratio = 0.0
                     if shorter in longer and len(shorter) >= 3:
@@ -256,17 +303,17 @@ def match_channels(channels: list[dict], alias, fuzzy, meta_alt: dict, log):
                     elif abs(len(k) - len(ek)) <= 4:
                         ratio = SequenceMatcher(None, k, ek).ratio()
                     if ratio >= 0.88:
-                        cand = (src["priority"], 5, si, ech, -ratio)
-                        if best_f is None or cand < best_f:
-                            best_f = cand
-            if best_f is not None:
-                best = best_f[:4]
+                        cand = (True, src["priority"], 5, -ratio, si, ech)
+                        if best is None or cand < best:
+                            best = cand
         if best is not None:
-            priority, strength, si, ech = best
-            matched[cid] = {"src": si, "ch_id": ech, "priority": priority,
-                            "strength": strength, "source": _SOURCES[si]["name"]}
+            winners[cid] = best
         if (i + 1) % 2000 == 0:
             log.info("matched %d/%d channels (%.0fs)", i + 1, len(channels), time.time() - t0)
+    matched = {}
+    for cid, (_, priority, strength, _, si, ech) in sorted(winners.items()):
+        matched[cid] = {"src": si, "ch_id": ech, "priority": priority,
+                        "strength": strength, "source": _SOURCES[si]["name"]}
     log.info("EPG matched %d/%d channels (%.0fs)", len(matched), len(channels), time.time() - t0)
     return matched
 

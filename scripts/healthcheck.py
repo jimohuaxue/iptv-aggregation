@@ -3,17 +3,47 @@
 from __future__ import annotations
 
 import argparse
+import ipaddress
+from urllib.parse import urljoin, urlsplit
 import asyncio
 import json
 import sys
 import time
-from collections import Counter
 from pathlib import Path
 
 import aiohttp
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import DATA, UA, load_config, setup_logging  # noqa: E402
+
+
+def public_host(host):
+    if not host or host.lower().rstrip('.').endswith(('localhost', '.local')):
+        return False
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return True  # DNS answers checked by PublicResolver when connecting.
+    return ip.is_global and not ip.is_multicast
+
+
+class PublicResolver(aiohttp.ThreadedResolver):
+    async def resolve(self, *args, **kwargs):
+        addresses = await super().resolve(*args, **kwargs)
+        if not addresses or not all(public_host(x['host']) for x in addresses):
+            raise OSError('non-public stream address')
+        return addresses
+
+
+def check_target(url):
+    parsed = urlsplit(str(url))
+    if parsed.scheme not in ('http', 'https') or parsed.username or not public_host(parsed.hostname):
+        raise ValueError('non-public stream address')
+
+
+async def check_redirect(session, context, params):
+    headers = params.response.headers
+    check_target(urljoin(str(params.response.url), headers.get('Location') or headers.get('URI') or ''))
 
 
 def looks_bad(body: bytes, content_type: str, status: int) -> str:
@@ -33,11 +63,14 @@ def looks_bad(body: bytes, content_type: str, status: int) -> str:
     return ""
 
 
-async def check_one(session, sem, url, cfg, ua_override):
+async def check_one(session, sem, url, cfg, ua_override, referer=""):
     async with sem:
         t0 = time.perf_counter()
         headers = {"User-Agent": ua_override or UA, "Accept": "*/*", "Range": "bytes=0-4095"}
+        if referer:
+            headers["Referer"] = referer
         try:
+            check_target(url)
             async with session.get(url, headers=headers, ssl=False, allow_redirects=True,
                                    max_redirects=cfg.get("max_redirects", 4)) as r:
                 body = await r.content.read(4096)
@@ -70,12 +103,15 @@ async def _run_pass(channels, cfg, concurrency, log, label="health"):
         connect=float(hcfg.get("connect_timeout", 4)),
         sock_read=float(hcfg.get("timeout", 8)),
     )
-    connector = aiohttp.TCPConnector(limit=0, ssl=False, force_close=True)
+    trace = aiohttp.TraceConfig()
+    trace.on_request_redirect.append(check_redirect)
+    connector = aiohttp.TCPConnector(limit=0, ssl=False, force_close=True, resolver=PublicResolver())
     results = {}
     t0 = time.time()
     total = len(channels)
-    async with aiohttp.ClientSession(timeout=timeout, connector=connector, trust_env=False) as session:
-        tasks = [asyncio.create_task(check_one(session, sem, c["url"], hcfg, c.get("user_agent") or ""))
+    async with aiohttp.ClientSession(timeout=timeout, connector=connector, trace_configs=[trace], trust_env=False) as session:
+        tasks = [asyncio.create_task(check_one(session, sem, c["url"], hcfg, c.get("user_agent") or "",
+                                               c.get("referrer") or ""))
                  for c in channels]
         done = 0
         for fut in asyncio.as_completed(tasks):

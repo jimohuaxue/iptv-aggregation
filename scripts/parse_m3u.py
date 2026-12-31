@@ -14,7 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (  # noqa: E402
     DATA, clean_name, load_config, norm_key, parse_quality, setup_logging, slugify,
 )
-from epg import CN_ALIASES, PROVINCE_ZH  # noqa: E402
+from epg import CN_ALIASES, SATELLITE_IDS  # noqa: E402
+from identity import cctv_id, fuzzy_compatible  # noqa: E402
 
 ATTR_RE = re.compile(r'([A-Za-z0-9_-]+)="([^"]*)"')
 EXTINF_PREFIX_RE = re.compile(r"^#EXTINF:[-0-9.]+")
@@ -134,13 +135,15 @@ def load_metadata(log):
 def zh_lookup_keys(s: str) -> list[str]:
     """Candidate normalised keys for a Chinese channel name / short id."""
     s = clean_name(s or "")
+    station = cctv_id(s)
+    if station:
+        return [norm_key(station[:-3])]
     s2 = BRACKET_RE.sub("", s)
     s3 = PREFIX_RE.sub("", s2)
     raw = [s, s2, s3]
     keys = []
     for x in raw:
         keys.extend([norm_key(x), norm_key(VARIANT_RE.sub("", x)), norm_key(TAIL_RE.sub("", x))])
-    keys = [re.sub(r"cctv0+(\d)", r"cctv\1", k) for k in keys]
     out = []
     for k in keys:
         if k and k not in out:
@@ -157,7 +160,15 @@ def build_zh_alias(channels_meta: dict) -> dict:
         if nk:
             m.setdefault(nk, cid)
 
-    for cid, c in channels_meta.items():
+    # Explicit aliases outrank metadata, including ambiguous provincial names.
+    for number in (*range(1, 18), "4K", "8K", "Plus1", "Plus2"):
+        base = f"CCTV{number}"
+        add(base, cctv_id(base))
+    for cid, names in CN_ALIASES.items():
+        add(cid.split(".")[0], cid)
+        for n in names:
+            add(n, cid)
+    for cid, c in sorted(channels_meta.items()):
         if c.get("country") not in ("CN", "HK", "MO", "TW"):
             continue
         add(cid.split(".")[0], cid)
@@ -165,23 +176,9 @@ def build_zh_alias(channels_meta: dict) -> dict:
         for a in (c.get("alt_names") or []):
             add(a, cid)
             add(PREFIX_RE.sub("", a), cid)
-    for cid, names in CN_ALIASES.items():
-        for n in names:
-            add(n, cid)
     for cid, names in ZH_EXTRA.items():
         for n in names:
             add(n, cid)
-    m["cctv5+"] = m.get("cctv5+", "CCTV5Plus.cn")
-    m["cctv5plus"] = m.get("cctv5plus", "CCTV5Plus.cn")
-    # 省份卫视：用英文 id 里的省名反推「XX卫视」
-    for cid, c in channels_meta.items():
-        if c.get("country") != "CN":
-            continue
-        base = cid.split(".")[0].lower()
-        for en, zh in PROVINCE_ZH.items():
-            if en in base and ("satellite" in base or base.endswith("tv") or base.endswith("channel")):
-                add(zh + "卫视", cid)
-                break
     return m
 
 
@@ -198,7 +195,9 @@ def zh_fuzzy_lookup(keys: list[str], buckets: dict) -> str | None:
         if len(k) < 4:
             continue
         for ek, cid in buckets.get(k[:3], ()):
-            if abs(len(ek) - len(k)) > 5:
+            if ek in SATELLITE_IDS or k in SATELLITE_IDS:
+                continue
+            if abs(len(ek) - len(k)) > 5 or not fuzzy_compatible(k, ek):
                 continue
             shorter, longer = (k, ek) if len(k) <= len(ek) else (ek, k)
             if shorter in longer and len(shorter) >= 4:
@@ -301,17 +300,24 @@ def main(argv=None):
                 cc = "INT"
 
             # 中文台名 / 短 id -> iptv-org 规范 id（合并同一频道的多分辨率/多来源）
-            if cc in ("CN", "HK", "MO", "TW") or hkmo_group or (base_id and norm_key(base_id.split(".")[0]) in zh_alias):
-                mapped = None
-                for cand in (base_id, attrs.get("tvg-name", ""), name):
+            tvg_name = attrs.get("tvg-name", "")
+            station = None
+            if cc in ("", "CN", "INT"):
+                station = cctv_id(name, base_id, tvg_name)
+                if not station and CJK_RE.search(name):
+                    station = next((SATELLITE_IDS[k] for k in zh_lookup_keys(name) if k in SATELLITE_IDS), None)
+            short_zh_id = cc in ("", "INT") and norm_key(base_id) in zh_alias
+            if station or cc in ("CN", "HK", "MO", "TW") or hkmo_group or short_zh_id:
+                mapped = station
+                for cand in (base_id, tvg_name, name):
+                    if mapped:
+                        break
                     if not cand:
                         continue
                     for k in zh_lookup_keys(cand):
                         if k in zh_alias:
                             mapped = zh_alias[k]
                             break
-                    if mapped:
-                        break
                 if not mapped:
                     mapped = zh_fuzzy_lookup(zh_lookup_keys(name), zh_buckets)
                 if mapped:
