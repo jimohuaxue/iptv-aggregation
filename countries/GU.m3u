@@ -1,0 +1,5 @@
+#EXTM3U url-tvg="https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/epg.xml" x-tvg-url="https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/epg.xml"
+#EXTINF:-1 tvg-id="Star101FM.gu" tvg-logo="https://star101.gu/images/fb_icon.jpg" group-title="🇬🇺 Guam",Star 101 FM (720p)
+https://live2.tensila.com/knut-v-1.choice/hls/master.m3u8
+#EXTINF:-1 tvg-id="ThePOINT.gu" tvg-logo="https://i.imgur.com/68I7TWw.png" group-title="🇬🇺 Guam",ThePOINT (1080p)
+https://live2.tensila.com/kusg-v-1.choice/hls/master.m3u8

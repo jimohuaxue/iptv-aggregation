@@ -1,0 +1,15 @@
+#EXTM3U url-tvg="https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/epg.xml" x-tvg-url="https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/epg.xml"
+#EXTINF:-1 tvg-id="CapitalTVHD.np" tvg-logo="https://i.imgur.com/hb4bq1t.png" group-title="🇳🇵 Nepal",Capital TV HD (1080p)
+https://streaming.tvnepal.com:19360/capitaltv/capitaltv.m3u8
+#EXTINF:-1 tvg-id="CapitalTVHD.np" tvg-logo="https://i.imgur.com/hb4bq1t.png" group-title="🇳🇵 Nepal",Capital TV HD HD (HD)
+https://streaming.tvnepal.com:19360/capitaltv/720p.m3u8
+#EXTINF:-1 tvg-id="DivyaDarshanTV.np" tvg-logo="https://i.ibb.co/WWn5gFnp/Divya-Darshan-TV-HD.png" group-title="🇳🇵 Nepal",Divya Darshan TV (720p)
+http://live.divyadarshantv.com/hls/stream.m3u8
+#EXTINF:-1 tvg-id="DivyaDarshanTV.np" tvg-logo="https://i.ibb.co/WWn5gFnp/Divya-Darshan-TV-HD.png" group-title="🇳🇵 Nepal",Divya Darshan TV HD (1080p)
+https://live.divyadarshantv.com/hls/0/stream.m3u8
+#EXTINF:-1 tvg-id="MithilaNepalTV.np" tvg-logo="https://i.ibb.co/CWn3fH9/1689333550464.jpg" group-title="🇳🇵 Nepal",Mithila Nepal TV (1080p)
+http://150.107.205.212:1935/live/mithila/playlist.m3u8?DVR=
+#EXTINF:-1 tvg-id="RayTVHD.np" tvg-logo="https://i.ibb.co/HpXHd5bQ/Ray-TV-HD.png" group-title="🇳🇵 Nepal",Ray TV HD (HD)
+https://streaming.tvnepal.com:19360/raynewsdaily/720p.m3u8
+#EXTINF:-1 tvg-id="RayTVHD.np" tvg-logo="https://i.ibb.co/HpXHd5bQ/Ray-TV-HD.png" group-title="🇳🇵 Nepal",Ray TV HD SD (576p)
+https://streaming.tvnepal.com:19360/raynewsdaily/480p.m3u8

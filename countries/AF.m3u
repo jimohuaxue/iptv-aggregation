@@ -1,0 +1,17 @@
+#EXTM3U url-tvg="https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/epg.xml" x-tvg-url="https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/epg.xml"
+#EXTINF:-1 tvg-id="AMC.af" tvg-logo="https://i.imgur.com/yj8RNnG.png" group-title="🇦🇫 Afghanistan",AMC (1080p)
+https://amchls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-id="DunyaNawTV.af" tvg-logo="https://i.ibb.co/nQkLgyn/dunya-naw-tv.png" group-title="🇦🇫 Afghanistan",Dunya Naw TV (576p)
+https://dunyanhls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-id="EslahTV.af" tvg-logo="https://i.imgur.com/To7VnsA.png" group-title="🇦🇫 Afghanistan",Eslah TV (720p)
+https://eslahtvhls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-id="KayhanTV.af" tvg-logo="https://i.imgur.com/2MDjU7x.png" group-title="🇦🇫 Afghanistan",Kayhan TV (720p)
+https://playout395.livestreamingcdn.com/live/Stream1/playlist.m3u8
+#EXTINF:-1 tvg-id="MaawjTV.af" tvg-logo="https://maawj.tv/wp-content/uploads/2025/03/favicon.png" group-title="🇦🇫 Afghanistan",Maawj TV (1080p)
+https://maawjhls.wns.live/hls/stream.m3u8
+#EXTINF:-1 tvg-id="RTA.af" tvg-logo="https://i.imgur.com/pJU2KPh.png" group-title="🇦🇫 Afghanistan",RTA (1080p)
+https://rta-tv.akamaized.net/live/SD/RTA-1/RTA/RTA-1.m3u8
+#EXTINF:-1 tvg-id="RTAEducation.af" tvg-logo="https://rta.af/artmedia/2022/12/rta-logo-final-300x185.png" group-title="🇦🇫 Afghanistan",RTA Education (1080p)
+https://rta-tv.akamaized.net/live/SD/RTA-4/RTA/RTA-4.m3u8
+#EXTINF:-1 tvg-id="TamadonTV.af" tvg-logo="https://i.imgur.com/edGyj5H.png" group-title="🇦🇫 Afghanistan",Tamadon TV (720p)
+https://hls.tamadon.live/hls/stream.m3u8

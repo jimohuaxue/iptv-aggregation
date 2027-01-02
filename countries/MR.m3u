@@ -1,0 +1,3 @@
+#EXTM3U url-tvg="https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/epg.xml" x-tvg-url="https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/epg.xml"
+#EXTINF:-1 tvg-id="Sahara-24.mr" tvg-logo="https://i.imgur.com/nOkf1fU.png" group-title="🇲🇷 Mauritania",Sahara 24 صحراء
+https://live.saharamedias.net:3317/live/shara24live.m3u8

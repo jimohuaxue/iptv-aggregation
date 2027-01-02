@@ -1,0 +1,13 @@
+#EXTM3U url-tvg="https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/epg.xml" x-tvg-url="https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/epg.xml"
+#EXTINF:-1 tvg-id="AfrikInfoTV.gn" tvg-logo="https://i.imgur.com/hz2LOD8.jpeg" group-title="🇬🇳 Guinea",Afrik Info TV
+https://kali.vdopanel.com:3119/hybrid/play.m3u8
+#EXTINF:-1 tvg-id="CaviTV.gn" tvg-logo="https://i.imgur.com/kwXzUwd.png" group-title="🇬🇳 Guinea",Cavi TV (1080p)
+https://broadlio.com/hls/tv/cavi-tv.m3u8
+#EXTINF:-1 tvg-id="GMDTV.gn" tvg-logo="https://i.imgur.com/RpBi6GM.png" group-title="🇬🇳 Guinea",GMD TV (1080p)
+https://srv1964792.hstgr.cloud/tv/index.m3u8
+#EXTINF:-1 tvg-id="IBMSoulTV.gn" tvg-logo="https://i.imgur.com/k8QBM5W.png" group-title="🇬🇳 Guinea",IBM Soul TV (1080p)
+https://playtv4k.live/live/ibmsoultv/index.m3u8
+#EXTINF:-1 tvg-id="KabackTV.gn" tvg-logo="https://i.imgur.com/oIe98p4.png" group-title="🇬🇳 Guinea",Kaback TV (1080p)
+https://broadlio.com/hls/tv/kaback-tv.m3u8
+#EXTINF:-1 tvg-id="KalacTV.gn" tvg-logo="https://i.imgur.com/FgKJiHZ.png" group-title="🇬🇳 Guinea",Kalac TV (1080p)
+https://edge13.vedge.infomaniak.com/livecast/ik:kalactv/chunklist_w280736538.m3u8

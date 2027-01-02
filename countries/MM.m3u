@@ -1,0 +1,13 @@
+#EXTM3U url-tvg="https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/epg.xml" x-tvg-url="https://raw.githubusercontent.com/jimohuaxue/iptv-aggregation/outputs/epg.xml"
+#EXTINF:-1 tvg-id="DVBTV.mm" tvg-logo="https://i.imgur.com/VdezHOv.png" group-title="🇲🇲 Myanmar",DVB TV (720p)
+https://live-stream.dvb.no/hls/stream_src/index.m3u8
+#EXTINF:-1 tvg-id="FortuneTV.mm" tvg-logo="https://i.imgur.com/MM5evnD.png" group-title="🇲🇲 Myanmar",Fortune TV (720p)
+http://103.215.194.93:8282/hls/fortunetv/vmix.m3u8
+#EXTINF:-1 tvg-id="MWD.mm" tvg-logo="https://i.imgur.com/zyTQG9F.png" group-title="🇲🇲 Myanmar",MWD (720p)
+http://203.81.84.130/hls/mwd/index.m3u8
+#EXTINF:-1 tvg-id="MWDDocumentary.mm" tvg-logo="https://i.imgur.com/4XV7cjU.png" group-title="🇲🇲 Myanmar",MWD Documentary
+http://203.81.84.130/hls/mwd_document/index.m3u8
+#EXTINF:-1 tvg-id="MWDMovies.mm" tvg-logo="https://i.imgur.com/5KRsqeF.png" group-title="🇲🇲 Myanmar",MWD Movies
+http://203.81.84.130/hls/mwd_movie/index.m3u8
+#EXTINF:-1 tvg-id="MWDVariety.mm" tvg-logo="https://i.imgur.com/wb3Ku8X.png" group-title="🇲🇲 Myanmar",MWD Variety (720p)
+http://203.81.84.130/hls/mwd_variety/index.m3u8
